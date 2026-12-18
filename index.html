@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시트 합치기 — 여러 CSV·TSV를 한 장으로</title>
+<style>
+  :root{
+    --bg:#f7f7f4;
+    --surface:#ffffff;
+    --gutter:#f2f2ee;
+    --line:#e0e0da;
+    --line-strong:#c9c9c0;
+    --ink:#18181b;
+    --muted:#686862;
+    --accent:#1d6f42;
+    --accent-hover:#165834;
+    --accent-tint:#eef6f1;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+
+  /* Top utility bar */
+  .topbar{background:var(--surface);border-bottom:1px solid var(--line);height:48px;display:flex;align-items:center}
+  .topbar-inner{width:100%;max-width:980px;margin:0 auto;padding:0 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;letter-spacing:-.01em}
+  .brand-mark{width:20px;height:20px;border-radius:3px;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:11px;font-weight:700}
+  .status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .status-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+
+  .wrap{max-width:980px;margin:0 auto;padding:28px 20px 72px}
+
+  /* Compact header */
+  .intro{margin-bottom:20px}
+  .intro h1{margin:0 0 6px;font-size:22px;font-weight:700;letter-spacing:-.02em}
+  .intro p{margin:0;color:var(--muted);font-size:13.5px;max-width:680px}
+
+  /* Workbench panel */
+  .workbench{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .toolbar{padding:12px 16px;border-bottom:1px solid var(--line);background:#fbfbfa;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .btn-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+  button{font:inherit;font-size:13px;font-weight:600;border-radius:4px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);padding:7px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  button:hover{background:#f3f3ef}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:var(--accent-hover)}
+  button.text-btn{border-color:transparent;background:transparent;color:var(--muted);padding:7px 8px;font-weight:500}
+  button.text-btn:hover{color:var(--ink);background:#efefea}
+  button:disabled{opacity:.4;cursor:not-allowed}
+
+  .opts{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--ink)}
+  .opts label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+  .opts input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;margin:0}
+
+  /* Drop zone */
+  .drop-wrap{padding:16px}
+  .drop{border:1.5px dashed var(--line-strong);border-radius:4px;padding:22px 16px;text-align:center;background:#fcfcfa;cursor:pointer;transition:border-color .12s,background .12s}
+  .drop:hover,.drop.hover{border-color:var(--accent);background:var(--accent-tint)}
+  .drop-title{font-weight:600;font-size:13.5px;margin-bottom:3px}
+  .drop-sub{font-size:12px;color:var(--muted)}
+  .hidden{display:none !important}
+
+  /* File queue list */
+  .file-queue{border-top:1px solid var(--line);font-size:12.5px}
+  .file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid #f0f0eb}
+  .file-row:last-child{border-bottom:none}
+  .file-name{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file-meta{display:flex;align-items:center;gap:12px;flex-shrink:0;color:var(--muted);font-variant-numeric:tabular-nums}
+  .file-del{border:none;background:none;color:var(--muted);font-size:12px;padding:2px 6px;cursor:pointer;border-radius:3px}
+  .file-del:hover{color:#b91c1c;background:#fef2f2}
+
+  /* Summary bar */
+  .summary-bar{padding:10px 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--accent-tint);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+  .metrics{display:flex;flex-wrap:wrap;gap:18px;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .metrics span b{font-family:var(--mono);color:var(--accent);font-weight:700;margin-right:3px}
+
+  /* Spreadsheet preview */
+  .sheet-scroll{overflow:auto;max-height:380px;background:var(--surface)}
+  table.sheet{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+  table.sheet th,table.sheet td{border-right:1px solid #ecece6;border-bottom:1px solid #ecece6;padding:6px 10px;text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+  table.sheet th{position:sticky;top:0;background:var(--gutter);font-weight:600;color:var(--ink);border-bottom:1px solid var(--line-strong);z-index:2}
+  table.sheet td.rownum,table.sheet th.rownum{width:44px;min-width:44px;text-align:right;background:var(--gutter);color:var(--muted);font-family:var(--mono);font-size:11px;position:sticky;left:0;z-index:1;border-right:1px solid var(--line-strong)}
+  table.sheet th.rownum{z-index:3}
+  table.sheet tbody tr:hover td:not(.rownum){background:#fafaf7}
+  .preview-foot{padding:8px 16px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);background:#fbfbfa}
+
+  /* Editorial bottom section */
+  .notes{margin-top:40px;display:grid;grid-template-columns:1.2fr 1fr;gap:28px;border-top:1px solid var(--line);padding-top:24px}
+  @media (max-width:720px){.notes{grid-template-columns:1fr;gap:22px}}
+  .notes h2{margin:0 0 8px;font-size:15px;font-weight:700}
+  .notes p{margin:0 0 12px;font-size:13px;color:var(--muted)}
+
+  table.spec{width:100%;border-collapse:collapse;font-size:13px}
+  table.spec td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+  table.spec tr:last-child td{border-bottom:none}
+  table.spec td.k{width:110px;font-weight:600;color:var(--ink);padding-right:12px}
+  table.spec td.v{color:var(--muted)}
+
+  .links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .links a{display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--line-strong);border-radius:4px;background:var(--surface);color:var(--ink);font-size:12.5px;font-weight:600}
+  .links a:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
+
+  footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-mark">⊞</span>시트 합치기</div>
+    <div class="status"><span class="status-dot"></span>브라우저 내 처리 · 서버 전송 없음</div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="intro">
+    <h1>여러 CSV · TSV 파일을 한 장으로 합치기</h1>
+    <p>월별 정산이나 주문 내역 파일이 여러 개로 나뉘어 있을 때, 헤더 이름을 맞춰 합치고 중복 행을 정리해 엑셀에서 바로 열리는 CSV로 내려받습니다.</p>
+  </div>
+
+  <div class="workbench">
+    <div class="toolbar">
+      <div class="btn-group">
+        <button class="primary" id="pickBtn">파일 추가</button>
+        <button id="sampleBtn">샘플 3개 불러오기</button>
+        <button class="text-btn" id="resetBtn">비우기</button>
+        <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" multiple class="hidden">
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="optHeader" checked> 첫 줄을 헤더로 사용</label>
+        <label><input type="checkbox" id="optDedupe" checked> 중복 행 제거</label>
+        <label><input type="checkbox" id="optSource"> 원본 파일명(source_file) 추가</label>
+      </div>
+    </div>
+
+    <div class="drop-wrap" id="dropWrap">
+      <div class="drop" id="drop">
+        <div class="drop-title">여기로 CSV · TSV 파일을 끌어다 놓거나 클릭해서 선택하세요</div>
+        <div class="drop-sub">쉼표(,) · 탭(\t) 구분자 자동 인식 · UTF-8 / 엑셀 한글 호환</div>
+      </div>
+    </div>
+
+    <div class="file-queue hidden" id="fileList"></div>
+
+    <div class="summary-bar hidden" id="summaryBar">
+      <div class="metrics">
+        <span><b id="sFiles">0</b>개 파일</span>
+        <span><b id="sRows">0</b>행</span>
+        <span><b id="sCols">0</b>열</span>
+        <span>중복 제거 <b id="sDup">0</b>행</span>
+      </div>
+      <button class="primary" id="downloadBtn">합친 CSV 내려받기</button>
+    </div>
+
+    <div class="sheet-scroll hidden" id="tableBox">
+      <table class="sheet" id="preview"><thead></thead><tbody></tbody></table>
+    </div>
+    <div class="preview-foot hidden" id="previewNote"></div>
+  </div>
+
+  <div class="notes">
+    <div>
+      <h2>처리 기준과 참고</h2>
+      <p>컬럼 순서가 파일마다 달라도 첫 줄 헤더 이름이 같으면 같은 열로 묶이고, 한쪽 파일에만 있는 열은 빈 칸으로 채워집니다. 중복 제거는 파일명 컬럼을 제외한 실제 셀 값 기준으로 동작합니다.</p>
+      <table class="spec">
+        <tr><td class="k">엑셀·CSV 정리</td><td class="v">형식이 다른 파일 취합, 공개 게시판·상품 목록 1회 수집 정리</td></tr>
+        <tr><td class="k">반복 자동화</td><td class="v">매달 반복되는 정산 스크립트, 1페이지 업무용 웹툴 제작</td></tr>
+        <tr><td class="k">연동 작업</td><td class="v">수집·정리 파이프라인에 구글 시트 또는 간단한 조회 화면 연결</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>비슷한 작업 문의</h2>
+      <p>평일 업무 외 시간에 작고 명확한 자동화나 데이터 정리 작업을 만듭니다. 원하는 결과 양식이나 참고 주소를 보내주시면 가능 여부부터 말씀드립니다.</p>
+      <p>가능한 범위는 24~48시간 내 초안을 전달드리며(수정 1회 포함), 로그인·캡차 우회나 개인정보 대량 수집은 진행하지 않습니다.</p>
+      <div class="links">
+        <a href="https://open.kakao.com/o/sLDRCR1i" target="_blank" rel="noopener">카카오톡 오픈채팅</a>
+        <a href="mailto:wotjq0101@gmail.com">wotjq0101@gmail.com</a>
+      </div>
+    </div>
+  </div>
+
+  <footer>시트 합치기 · 모든 데이터는 사용자의 브라우저 메모리에서만 처리됩니다.</footer>
+</div>
+
+<script>
+(function(){
+  var state = { files: [], rows: [], headers: [], dup: 0 };
+  var $ = function(id){ return document.getElementById(id); };
+  var drop = $('drop'), input = $('fileInput');
+
+  function detectDelimiter(text){
+    var firstLine = text.split(/\r?\n/)[0] || '';
+    var tabs = (firstLine.match(/\t/g) || []).length;
+    var commas = (firstLine.match(/,/g) || []).length;
+    return tabs > commas ? '\t' : ',';
+  }
+
+  function parseDelimited(text){
+    text = text.replace(/^\uFEFF/, '');
+    var sep = detectDelimiter(text);
+    var rows = [], row = [], cur = '', q = false, i, c;
+    for(i=0;i<text.length;i++){
+      c = text[i];
+      if(q){
+        if(c === '"'){
+          if(text[i+1] === '"'){ cur += '"'; i++; } else { q = false; }
+        } else { cur += c; }
+      } else {
+        if(c === '"'){ q = true; }
+        else if(c === sep){ row.push(cur); cur = ''; }
+        else if(c === '\n'){ row.push(cur); rows.push(row); row = []; cur = ''; }
+        else if(c === '\r'){ /* skip */ }
+        else { cur += c; }
+      }
+    }
+    if(cur !== '' || row.length){ row.push(cur); rows.push(row); }
+    return rows.filter(function(r){ return r.some(function(v){ return String(v).trim() !== ''; }); });
+  }
+
+  function build(){
+    var useHeader = $('optHeader').checked;
+    var dedupe = $('optDedupe').checked;
+    var addSource = $('optSource').checked;
+    var headers = [], data = [], seen = {}, dup = 0;
+
+    state.files.forEach(function(f){
+      var rows = f.rows;
+      if(!rows.length) return;
+      var h, body;
+      if(useHeader){
+        h = rows[0].map(function(v){ return String(v).trim(); });
+        body = rows.slice(1);
+      } else {
+        var w = 0;
+        rows.forEach(function(r){ if(r.length > w) w = r.length; });
+        h = [];
+        for(var k=0;k<w;k++){ h.push('열'+(k+1)); }
+        body = rows;
+      }
+      h.forEach(function(name){
+        if(name && headers.indexOf(name) === -1){ headers.push(name); }
+      });
+      body.forEach(function(r){
+        var o = {};
+        h.forEach(function(name, idx){
+          if(!name) return;
+          o[name] = r[idx] === undefined ? '' : String(r[idx]).trim();
+        });
+        o.__src = f.name;
+        data.push(o);
+      });
+    });
+
+    var out = [];
+    data.forEach(function(o){
+      var key = headers.map(function(h){ return o[h] === undefined ? '' : o[h]; }).join('\u0001');
+      if(dedupe){
+        if(seen[key]){ dup++; return; }
+        seen[key] = 1;
+      }
+      out.push(o);
+    });
+
+    var finalHeaders = headers.slice();
+    if(addSource && finalHeaders.indexOf('source_file') === -1 && out.length){
+      finalHeaders.push('source_file');
+      out.forEach(function(o){ o['source_file'] = o.__src; });
+    }
+
+    state.headers = finalHeaders;
+    state.rows = out;
+    state.dup = dup;
+    render();
+  }
+
+  function render(){
+    var hasRows = state.rows.length > 0;
+    $('summaryBar').className = hasRows ? 'summary-bar' : 'summary-bar hidden';
+    $('tableBox').className = hasRows ? 'sheet-scroll' : 'sheet-scroll hidden';
+    if(!hasRows){
+      $('previewNote').className = 'preview-foot hidden';
+      return;
+    }
+
+    $('sFiles').textContent = state.files.length;
+    $('sRows').textContent = state.rows.length.toLocaleString();
+    $('sCols').textContent = state.headers.length;
+    $('sDup').textContent = state.dup.toLocaleString();
+
+    var thead = $('preview').querySelector('thead');
+    var tbody = $('preview').querySelector('tbody');
+    thead.innerHTML = '<tr><th class="rownum">#</th>' + state.headers.map(function(h){ return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>';
+
+    var limit = Math.min(state.rows.length, 30);
+    var html = '';
+    for(var i=0;i<limit;i++){
+      html += '<tr><td class="rownum">' + (i+1) + '</td>' + state.headers.map(function(h){ return '<td>' + esc(state.rows[i][h] || '') + '</td>'; }).join('') + '</tr>';
+    }
+    tbody.innerHTML = html;
+
+    var note = [];
+    if(state.rows.length > limit){
+      note.push('미리보기는 앞 ' + limit + '행만 표시됩니다 (전체 ' + state.rows.length.toLocaleString() + '행은 CSV로 내려받아 확인).');
+    } else {
+      note.push('전체 ' + state.rows.length.toLocaleString() + '행이 표시되고 있습니다.');
+    }
+    if(state.dup){
+      note.push('중복 ' + state.dup.toLocaleString() + '행 제거됨.');
+    }
+    $('previewNote').textContent = note.join(' ');
+    $('previewNote').className = 'preview-foot';
+  }
+
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  function renderFileList(){
+    var box = $('fileList');
+    if(!state.files.length){ box.className = 'file-queue hidden'; box.innerHTML = ''; return; }
+    var useHeader = $('optHeader').checked;
+    box.className = 'file-queue';
+    box.innerHTML = state.files.map(function(f, idx){
+      var rowCount = Math.max(0, f.rows.length - (useHeader ? 1 : 0));
+      var colCount = f.rows[0] ? f.rows[0].length : 0;
+      return '<div class="file-row">' +
+        '<span class="file-name">' + esc(f.name) + '</span>' +
+        '<span class="file-meta"><span>' + rowCount.toLocaleString() + '행 · ' + colCount + '열</span>' +
+        '<button class="file-del" data-idx="' + idx + '" title="제거">삭제</button></span>' +
+      '</div>';
+    }).join('');
+  }
+
+  $('fileList').addEventListener('click', function(e){
+    var btn = e.target.closest('.file-del');
+    if(!btn) return;
+    var idx = Number(btn.getAttribute('data-idx'));
+    state.files.splice(idx, 1);
+    renderFileList();
+    build();
+  });
+
+  function addFiles(list){
+    var arr = Array.prototype.slice.call(list);
+    if(!arr.length) return;
+    var left = arr.length;
+    arr.forEach(function(file){
+      var reader = new FileReader();
+      reader.onload = function(){
+        state.files.push({ name: file.name, rows: parseDelimited(String(reader.result)) });
+        if(--left === 0){ renderFileList(); build(); }
+      };
+      reader.onerror = function(){ if(--left === 0){ renderFileList(); build(); } };
+      reader.readAsText(file, 'UTF-8');
+    });
+  }
+
+  drop.addEventListener('click', function(){ input.click(); });
+  $('pickBtn').addEventListener('click', function(){ input.click(); });
+  input.addEventListener('change', function(e){ addFiles(e.target.files); input.value = ''; });
+  ['dragenter','dragover'].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('hover'); });
+  });
+  ['dragleave','drop'].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('hover'); });
+  });
+  drop.addEventListener('drop', function(e){ addFiles(e.dataTransfer.files); });
+
+  $('sampleBtn').addEventListener('click', function(){
+    state.files = [
+      { name: '1월_정산.csv', rows: parseDelimited('주문번호,고객명,금액,상태\nA-1001,김민수,32000,결제완료\nA-1002,이서연,18000,결제완료\nA-1003,박지훈,45000,취소') },
+      { name: '2월_정산.csv', rows: parseDelimited('주문번호,고객명,금액,상태\nA-1003,박지훈,45000,취소\nA-1004,최유진,27000,결제완료\nA-1005,정하늘,51000,결제완료') },
+      { name: '3월_정산.csv', rows: parseDelimited('주문번호,고객명,금액,상태,메모\nA-1006,한지우,39000,결제완료,배송완료\nA-1007,오세훈,22000,결제완료,') }
+    ];
+    renderFileList(); build();
+  });
+
+  $('resetBtn').addEventListener('click', function(){
+    state = { files: [], rows: [], headers: [], dup: 0 };
+    renderFileList();
+    render();
+  });
+
+  $('optHeader').addEventListener('change', function(){ renderFileList(); build(); });
+  $('optDedupe').addEventListener('change', build);
+  $('optSource').addEventListener('change', build);
+
+  $('downloadBtn').addEventListener('click', function(){
+    if(!state.rows.length) return;
+    var lines = [state.headers.map(csvCell).join(',')];
+    state.rows.forEach(function(o){ lines.push(state.headers.map(function(h){ return csvCell(o[h] || ''); }).join(',')); });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type:'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '합친데이터_' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  function csvCell(v){
+    v = String(v === undefined || v === null ? '' : v);
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+})();
+</script>
+</body>
+</html>
