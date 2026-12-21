@@ -17,5 +17,6 @@
 ## 만든 사람
 
 한재섭 · 소규모 자동화·데이터 정리·1페이지 웹툴 제작
-- 카카오톡 오픈채팅: https://open.kakao.com/o/sLDRCR1i
+- 카카오톡 오픈채팅: https://open.kakao.com/o/sfmIpo2i
 - 이메일: wotjq0101@gmail.com
+
