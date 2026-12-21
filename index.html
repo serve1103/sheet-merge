@@ -70,6 +70,12 @@
   .file-info{min-width:0;flex:1;cursor:pointer}
   .file-name{font-family:var(--mono);font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .file-dims{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .file-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .enc-badge{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:1px 5px;border-radius:3px;border:1px solid var(--line-strong);background:#f4f4ef;color:var(--muted);line-height:1.4}
+  .enc-badge:hover{border-color:var(--accent);color:var(--accent)}
+  .enc-badge.cp949{background:#fdf1d6;border-color:#d9b65c;color:#7a5a00}
+  .enc-badge.readonly{cursor:default;opacity:.75}
+  .enc-badge.readonly:hover{border-color:var(--line-strong);color:var(--muted)}
   .file-del{border:none;background:none;color:var(--muted);padding:2px 5px;font-size:12px;border-radius:3px}
   .file-del:hover{color:#b91c1c;background:#fee2e2}
   .empty-files{font-size:12px;color:var(--muted);padding:4px 0}
@@ -77,6 +83,19 @@
   .opts{display:flex;flex-direction:column;gap:8px}
   .opts label{display:flex;align-items:center;gap:7px;font-size:12.5px;cursor:pointer;user-select:none}
   .opts input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px;margin:0}
+  .opts .opt-hint{font-size:10.5px;color:var(--muted);margin:-4px 0 1px 21px;line-height:1.35}
+  .opts label.sub{padding-left:21px;font-size:11.5px;color:var(--muted)}
+  .dedupe-block{margin:-2px 0 2px 21px;padding:7px 8px;border:1px solid var(--line);border-radius:4px;background:var(--surface)}
+  .dedupe-title{font-size:10.5px;color:var(--muted);margin-bottom:5px;display:flex;justify-content:space-between;gap:6px}
+  .dedupe-title span{font-weight:700;color:var(--ink)}
+  .dedupe-cols{display:flex;flex-wrap:wrap;gap:4px;max-height:92px;overflow-y:auto}
+  .col-chip{font-size:11px;padding:2px 7px;border-radius:3px;border:1px solid var(--line-strong);background:#fafaf7;color:var(--muted);font-weight:500}
+  .col-chip:hover{background:#f1f1ea}
+  .col-chip.on{background:var(--accent-tint);border-color:var(--accent);color:var(--accent);font-weight:700}
+  .dedupe-empty{font-size:10.5px;color:var(--muted)}
+  .dedupe-note{font-size:10.5px;color:var(--muted);margin-top:5px;line-height:1.35}
+  .drop-note{font-size:10.5px;color:var(--muted);margin-top:8px;line-height:1.4}
+  .empty-note{font-size:11px;color:var(--muted);margin-top:-8px !important}
 
   .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
   .stat-box{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:7px 9px}
@@ -171,9 +190,10 @@
         <div class="side-label"><span>1. 파일 입력</span><button class="ghost" id="pickBtn" style="padding:2px 6px;font-size:11.5px">+ 추가</button></div>
         <div class="drop" id="drop">
           <div class="drop-t">CSV · TSV 파일 끌어다 놓기</div>
-          <div class="drop-s">쉼표·탭 자동 구분 · UTF-8 한글 호환</div>
+          <div class="drop-s">쉼표·탭 자동 구분 · UTF-8/CP949 자동 감지</div>
           <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" multiple class="hidden">
         </div>
+        <div class="drop-note">xlsx 병합 셀 빈칸 채우기(Fill Down)는 추후 업데이트 예정입니다.</div>
       </div>
 
       <div class="side-sec">
@@ -188,6 +208,16 @@
         <div class="opts">
           <label><input type="checkbox" id="optHeader" checked> 첫 줄을 헤더로 사용</label>
           <label><input type="checkbox" id="optDedupe" checked> 중복 행 제거</label>
+          <div class="dedupe-block" id="dedupeBlock">
+            <div class="dedupe-title"><span style="font-weight:500">중복 기준 컬럼</span><span id="dedupeMode">전체 컬럼</span></div>
+            <div class="dedupe-cols" id="dedupeCols"><span class="dedupe-empty">파일을 불러오면 컬럼이 표시됩니다</span></div>
+            <label class="sub hidden" id="optBlankWrap"><input type="checkbox" id="optBlankDedupe"> 기준 값이 빈칸인 행도 제거</label>
+            <div class="dedupe-note hidden" id="dedupeNote"></div>
+          </div>
+          <label><input type="checkbox" id="optDate"> 날짜를 YYYY-MM-DD로 통일</label>
+          <div class="opt-hint">2025.12.21 · 2025/12/21 · 12/21/2025 → 2025-12-21 (모호한 03/04/2025는 유지)</div>
+          <label><input type="checkbox" id="optZeroGuard" checked> 엑셀용 앞자리 0 보호</label>
+          <div class="opt-hint">CSV 내려받기 시 010… · 00123 · 8자리 이상 숫자를 ="…"로 감쌉니다</div>
           <label><input type="checkbox" id="optSource"> 원본 파일명(source_file) 추가</label>
         </div>
       </div>
@@ -213,7 +243,8 @@
         <div class="empty-canvas" id="emptyCanvas">
           <div class="empty-card">
             <h2>여러 시트를 한 장으로 합쳐 보세요</h2>
-            <p>왼쪽에 CSV·TSV 파일을 끌어다 놓으면 컬럼 이름이 달라도 헤더 기준으로 자동 병합됩니다.</p>
+            <p>왼쪽에 CSV·TSV 파일을 끌어다 놓으면 컬럼 이름이 달라도 헤더 기준으로 자동 병합됩니다.<br>CP949(한글 엑셀) CSV도 자동으로 감지해 읽습니다.</p>
+            <p class="empty-note">xlsx 병합 셀 빈칸 채우기(Fill Down)는 현재 CSV·TSV 전용이라 추후 업데이트로 지원 예정입니다.</p>
             <div class="empty-btns">
               <button class="primary" id="emptyPickBtn">파일 선택하기</button>
               <button id="emptySampleBtn">샘플 3개로 바로 보기</button>
@@ -245,7 +276,7 @@
       <tr><td class="k">반복 자동화</td><td class="v">월별 정산 스크립트, 1페이지 업무용 웹툴 제작</td></tr>
       <tr><td class="k">수집·연동</td><td class="v">구글 시트 연동 또는 간단한 조회 화면 구성</td></tr>
     </table>
-    <p style="font-size:12px">24~48시간 내 초안 전달(수정 1회 포함) · 로그인·캡차 우회 및 개인정보 대량 수집은 진행하지 않습니다.</p>
+    <p style="font-size:12px">지원 형식: CSV·TSV(UTF-8/CP949 자동 감지). xlsx 병합 셀 빈칸 채우기(Fill Down)는 추후 업데이트 예정입니다.<br>24~48시간 내 초안 전달(수정 1회 포함) · 로그인·캡차 우회 및 개인정보 대량 수집은 진행하지 않습니다.</p>
     <div class="modal-links">
       <a href="https://open.kakao.com/o/sfmIpo2i" target="_blank" rel="noopener">카카오톡 오픈채팅</a>
       <a href="mailto:wotjq0101@gmail.com">wotjq0101@gmail.com</a>
@@ -255,7 +286,10 @@
 
 <script>
 (function(){
-  var state = { files: [], rows: [], headers: [], dup: 0, activeTab: 'merged', selectedCell: null };
+  function freshState(){
+    return { files: [], rows: [], headers: [], dataHeaders: [], dedupeCols: [], blankExcluded: 0, protectCount: 0, dup: 0, activeTab: 'merged', selectedCell: null };
+  }
+  var state = freshState();
   var $ = function(id){ return document.getElementById(id); };
   var drop = $('drop'), input = $('fileInput');
 
@@ -263,6 +297,57 @@
     var s = '';
     while(n >= 0){ s = String.fromCharCode(65 + (n % 26)) + s; n = Math.floor(n / 26) - 1; }
     return s;
+  }
+
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function validYMD(y, m, d){
+    if(y < 1000 || y > 9999 || m < 1 || m > 12 || d < 1) return false;
+    var leap = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0));
+    var days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    return d <= days[m - 1];
+  }
+  function normalizeDate(v){
+    var s = String(v === undefined || v === null ? '' : v).trim();
+    var m;
+    if((m = /^(\d{4})[.\/-](\d{1,2})[.\/-](\d{1,2})\.?$/.exec(s))){
+      var y = +m[1], mo = +m[2], d = +m[3];
+      return validYMD(y, mo, d) ? (y + '-' + pad2(mo) + '-' + pad2(d)) : s;
+    }
+    if((m = /^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/.exec(s))){
+      var a = +m[1], b = +m[2], yr = +m[3];
+      if(a <= 12 && b <= 12) return s; // 03/04/2025 같은 모호한 값은 건드리지 않음
+      if(a <= 12 && b > 12 && validYMD(yr, a, b)) return yr + '-' + pad2(a) + '-' + pad2(b);
+      if(b <= 12 && a > 12 && validYMD(yr, b, a)) return yr + '-' + pad2(b) + '-' + pad2(a);
+      return s;
+    }
+    return s;
+  }
+  function isZeroRisk(v){
+    v = String(v === undefined || v === null ? '' : v).trim();
+    if(!v) return false;
+    if(/^0\d+$/.test(v)) return true;                          // 00123, 01012345678
+    if(/^0\d{1,3}-\d{2,4}-\d{4}$/.test(v)) return true;        // 02-123-4567, 010-1234-5678
+    if(/^\d{4}[.\/-]\d{1,2}[.\/-]\d{1,2}$/.test(v)) return false; // 날짜는 제외
+    var digits = v.replace(/[-\s]/g, '');
+    return /^[\d\s-]+$/.test(v) && /^\d{8,}$/.test(digits);      // 계좌번호 등 8자리 이상 숫자
+  }
+  function detectAndDecode(buf){
+    try {
+      return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), enc: 'UTF-8' };
+    } catch(e){ /* UTF-8이 아니면 CP949(EUC-KR)로 폴백 */ }
+    try {
+      return { text: new TextDecoder('euc-kr', { fatal: true }).decode(buf), enc: 'CP949' };
+    } catch(e2){
+      return { text: new TextDecoder('euc-kr').decode(buf), enc: 'CP949' };
+    }
+  }
+  function decodeBuffer(buf, enc){
+    try {
+      if(enc === 'CP949') return new TextDecoder('euc-kr').decode(buf);
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch(e){
+      return new TextDecoder('utf-8').decode(buf);
+    }
   }
 
   function detectDelimiter(text){
@@ -298,7 +383,8 @@
     var useHeader = $('optHeader').checked;
     var dedupe = $('optDedupe').checked;
     var addSource = $('optSource').checked;
-    var headers = [], data = [], seen = {}, dup = 0;
+    var normDate = $('optDate').checked;
+    var headers = [], data = [], seen = {}, dup = 0, blankExcluded = 0;
 
     state.files.forEach(function(f){
       var rows = f.rows;
@@ -321,19 +407,31 @@
         var o = {};
         h.forEach(function(name, idx){
           if(!name) return;
-          o[name] = r[idx] === undefined ? '' : String(r[idx]).trim();
+          var v = r[idx] === undefined ? '' : String(r[idx]).trim();
+          if(normDate) v = normalizeDate(v);
+          o[name] = v;
         });
         o.__src = f.name;
         data.push(o);
       });
     });
 
+    state.dataHeaders = headers.slice();
+    if(state.dedupeCols.length){
+      state.dedupeCols = state.dedupeCols.filter(function(c){ return headers.indexOf(c) !== -1; });
+    }
+    var dedupeCols = state.dedupeCols.length ? state.dedupeCols.slice() : headers.slice();
+    var blankDedupe = $('optBlankDedupe').checked;
+
     var out = [];
     data.forEach(function(o){
-      var key = headers.map(function(h){ return o[h] === undefined ? '' : o[h]; }).join('\u0001');
       if(dedupe){
-        if(seen[key]){ dup++; return; }
-        seen[key] = 1;
+        var key = dedupeCols.map(function(h){ return o[h] === undefined ? '' : o[h]; }).join('\u0001');
+        var isBlankKey = dedupeCols.every(function(h){ return !String(o[h] === undefined ? '' : o[h]).trim(); });
+        if(isBlankKey && !blankDedupe){
+          blankExcluded++;
+        } else if(seen[key]){ dup++; return; }
+        else { seen[key] = 1; }
       }
       out.push(o);
     });
@@ -347,13 +445,19 @@
     state.headers = finalHeaders;
     state.rows = out;
     state.dup = dup;
+    state.blankExcluded = blankExcluded;
+    var pc = 0;
+    if($('optZeroGuard').checked){
+      out.forEach(function(o){ headers.forEach(function(h){ if(isZeroRisk(o[h])) pc++; }); });
+    }
+    state.protectCount = pc;
     if(state.activeTab !== 'merged' && Number(state.activeTab) >= state.files.length){
       state.activeTab = 'merged';
     }
     renderAll();
   }
 
-  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
   function renderFileList(){
     $('fileCountLabel').textContent = state.files.length + '개';
@@ -366,14 +470,46 @@
       var rc = Math.max(0, f.rows.length - (useHeader ? 1 : 0));
       var cc = f.rows[0] ? f.rows[0].length : 0;
       var active = String(state.activeTab) === String(idx) ? ' active' : '';
+      var encCls = 'enc-badge' + (f.enc === 'CP949' ? ' cp949' : '') + (f.buf ? '' : ' readonly');
+      var encTitle = f.buf ? '클릭해서 인코딩 전환 (UTF-8 ↔ CP949)' : '샘플 데이터 (UTF-8)';
       return '<div class="file-item' + active + '">' +
         '<div class="file-info" data-tab="' + idx + '">' +
           '<span class="file-name">' + esc(f.name) + '</span>' +
-          '<span class="file-dims">' + rc.toLocaleString() + '행 × ' + cc + '열</span>' +
+          '<span class="file-meta"><span class="file-dims">' + rc.toLocaleString() + '행 × ' + cc + '열</span>' +
+          '<button class="' + encCls + '" data-enc-idx="' + idx + '" title="' + encTitle + '">' + esc(f.enc || 'UTF-8') + '</button></span>' +
         '</div>' +
         '<button class="file-del" data-idx="' + idx + '" title="제거">×</button>' +
       '</div>';
     }).join('');
+  }
+
+  function renderDedupeCols(){
+    var on = $('optDedupe').checked;
+    $('dedupeBlock').classList.toggle('hidden', !on);
+    if(!on) return;
+    var cols = state.dataHeaders;
+    var sel = state.dedupeCols;
+    $('dedupeMode').textContent = sel.length ? (sel.length + '개 컬럼 기준') : '전체 컬럼';
+    if(!cols.length){
+      $('dedupeCols').innerHTML = '<span class="dedupe-empty">파일을 불러오면 컬럼이 표시됩니다</span>';
+    } else {
+      $('dedupeCols').innerHTML = cols.map(function(c){
+        var active = sel.indexOf(c) !== -1;
+        return '<button class="col-chip' + (active ? ' on' : '') + '" data-col="' + esc(c) + '" aria-pressed="' + active + '">' + esc(c) + '</button>';
+      }).join('');
+    }
+    var specific = sel.length > 0;
+    $('optBlankWrap').classList.toggle('hidden', !specific);
+    var note = $('dedupeNote');
+    if(specific && state.blankExcluded > 0){
+      note.textContent = '기준 컬럼이 빈칸인 ' + state.blankExcluded.toLocaleString() + '행은 중복 제거에서 제외했습니다.';
+      note.classList.remove('hidden');
+    } else if(specific){
+      note.textContent = '선택한 컬럼 값이 모두 같으면 중복으로 처리합니다.';
+      note.classList.remove('hidden');
+    } else {
+      note.classList.add('hidden');
+    }
   }
 
   function renderTabs(){
@@ -415,9 +551,10 @@
       for(var i=0;i<lim;i++){
         matrix.push(cols.map(function(h){ return state.rows[i][h] || ''; }));
       }
-      $('tabNote').textContent = state.rows.length > lim
+      var protNote = state.protectCount ? (' · 앞자리 0 보호 대상 ' + state.protectCount.toLocaleString() + '셀') : '';
+      $('tabNote').textContent = (state.rows.length > lim
         ? ('미리보기 ' + lim + ' / ' + state.rows.length.toLocaleString() + '행 (전체는 CSV 내려받기)')
-        : ('전체 ' + state.rows.length.toLocaleString() + '행 · 중복 ' + state.dup.toLocaleString() + '행 제거됨');
+        : ('전체 ' + state.rows.length.toLocaleString() + '행 · 중복 ' + state.dup.toLocaleString() + '행 제거됨')) + protNote;
     } else {
       var f = state.files[Number(state.activeTab)];
       if(f && f.rows.length){
@@ -456,6 +593,7 @@
     renderFileList();
     renderTabs();
     renderSheet();
+    renderDedupeCols();
   }
 
   $('grid').addEventListener('click', function(e){
@@ -476,6 +614,18 @@
   });
 
   $('fileList').addEventListener('click', function(e){
+    var badge = e.target.closest('.enc-badge');
+    if(badge){
+      var ei = Number(badge.getAttribute('data-enc-idx'));
+      var ef = state.files[ei];
+      if(ef && ef.buf){
+        ef.enc = ef.enc === 'CP949' ? 'UTF-8' : 'CP949';
+        ef.text = decodeBuffer(ef.buf, ef.enc);
+        ef.rows = parseDelimited(ef.text);
+        build();
+      }
+      return;
+    }
     var del = e.target.closest('.file-del');
     if(del){
       var idx = Number(del.getAttribute('data-idx'));
@@ -490,26 +640,43 @@
     }
   });
 
+  function readWithFileReader(file){
+    return new Promise(function(resolve){
+      var reader = new FileReader();
+      reader.onload = function(){
+        var text = String(reader.result || '');
+        resolve({ name: file.name, buf: null, enc: 'UTF-8', text: text, rows: parseDelimited(text) });
+      };
+      reader.onerror = function(){ resolve(null); };
+      reader.readAsText(file, 'UTF-8');
+    });
+  }
+
+  function readFileEntry(file){
+    if(file.arrayBuffer){
+      return file.arrayBuffer().then(function(buf){
+        var det = detectAndDecode(buf);
+        return { name: file.name, buf: buf, enc: det.enc, text: det.text, rows: parseDelimited(det.text) };
+      }).catch(function(){ return readWithFileReader(file); });
+    }
+    return readWithFileReader(file);
+  }
+
   function addFiles(list){
     var arr = Array.prototype.slice.call(list);
     if(!arr.length) return;
-    var left = arr.length;
-    arr.forEach(function(file){
-      var reader = new FileReader();
-      reader.onload = function(){
-        state.files.push({ name: file.name, rows: parseDelimited(String(reader.result)) });
-        if(--left === 0){ state.activeTab = 'merged'; build(); }
-      };
-      reader.onerror = function(){ if(--left === 0){ build(); } };
-      reader.readAsText(file, 'UTF-8');
+    Promise.all(arr.map(readFileEntry)).then(function(entries){
+      entries.forEach(function(en){ if(en) state.files.push(en); });
+      state.activeTab = 'merged';
+      build();
     });
   }
 
   function loadSample(){
     state.files = [
-      { name: '1월_정산.csv', rows: parseDelimited('주문번호,고객명,금액,상태\nA-1001,김민수,32000,결제완료\nA-1002,이서연,18000,결제완료\nA-1003,박지훈,45000,취소') },
-      { name: '2월_정산.csv', rows: parseDelimited('주문번호,고객명,금액,상태\nA-1003,박지훈,45000,취소\nA-1004,최유진,27000,결제완료\nA-1005,정하늘,51000,결제완료') },
-      { name: '3월_정산.csv', rows: parseDelimited('주문번호,고객명,금액,상태,메모\nA-1006,한지우,39000,결제완료,배송완료\nA-1007,오세훈,22000,결제완료,') }
+      { name: '1월_정산.csv', buf: null, enc: 'UTF-8', rows: parseDelimited('주문번호,고객명,금액,상태\nA-1001,김민수,32000,결제완료\nA-1002,이서연,18000,결제완료\nA-1003,박지훈,45000,취소') },
+      { name: '2월_정산.csv', buf: null, enc: 'UTF-8', rows: parseDelimited('주문번호,고객명,금액,상태\nA-1003,박지훈,45000,취소\nA-1004,최유진,27000,결제완료\nA-1005,정하늘,51000,결제완료') },
+      { name: '3월_정산.csv', buf: null, enc: 'UTF-8', rows: parseDelimited('주문번호,고객명,금액,상태,메모\nA-1006,한지우,39000,결제완료,배송완료\nA-1007,오세훈,22000,결제완료,') }
     ];
     state.activeTab = 'merged';
     build();
@@ -531,18 +698,37 @@
   $('emptySampleBtn').addEventListener('click', loadSample);
 
   $('resetBtn').addEventListener('click', function(){
-    state = { files: [], rows: [], headers: [], dup: 0, activeTab: 'merged', selectedCell: null };
+    state = freshState();
     renderAll();
   });
 
   $('optHeader').addEventListener('change', build);
   $('optDedupe').addEventListener('change', build);
   $('optSource').addEventListener('change', build);
+  $('optDate').addEventListener('change', build);
+  $('optZeroGuard').addEventListener('change', build);
+  $('optBlankDedupe').addEventListener('change', build);
+
+  $('dedupeCols').addEventListener('click', function(e){
+    var chip = e.target.closest('.col-chip');
+    if(!chip) return;
+    var col = chip.getAttribute('data-col');
+    var i = state.dedupeCols.indexOf(col);
+    if(i === -1) state.dedupeCols.push(col); else state.dedupeCols.splice(i, 1);
+    build();
+  });
 
   $('downloadBtn').addEventListener('click', function(){
     if(!state.rows.length) return;
+    var guard = $('optZeroGuard').checked;
     var lines = [state.headers.map(csvCell).join(',')];
-    state.rows.forEach(function(o){ lines.push(state.headers.map(function(h){ return csvCell(o[h] || ''); }).join(',')); });
+    state.rows.forEach(function(o){
+      lines.push(state.headers.map(function(h){
+        var v = o[h] === undefined || o[h] === null ? '' : String(o[h]);
+        if(guard && isZeroRisk(v)) return csvCell('="' + v.replace(/"/g, '""') + '"');
+        return csvCell(v);
+      }).join(','));
+    });
     var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type:'text/csv;charset=utf-8;' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
