@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시트 합치기 — CSV·TSV 워크벤치</title>
+<title>시트 합치기 — CSV·TSV·XLSX 워크벤치</title>
 <style>
   :root{
     --bg:#f3f3ef;
@@ -76,6 +76,13 @@
   .enc-badge.cp949{background:#fdf1d6;border-color:#d9b65c;color:#7a5a00}
   .enc-badge.readonly{cursor:default;opacity:.75}
   .enc-badge.readonly:hover{border-color:var(--line-strong);color:var(--muted)}
+  .enc-badge.xlsx{background:#eef1e9;border-color:#a9b89b;color:#3f5c2a}
+  .sheet-select{font:inherit;font-size:10.5px;font-weight:600;border:1px solid var(--line-strong);border-radius:3px;background:#fafaf7;color:var(--ink);padding:1px 3px;max-width:96px;height:20px;cursor:pointer}
+  .merge-badge{font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;border:1px solid #c9d6bd;background:#f2f6ee;color:#3f5c2a;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .merge-badge.on{background:var(--accent-tint);border-color:var(--accent);color:var(--accent)}
+  .merge-summary{font-size:10.5px;color:var(--muted);margin:-3px 0 1px 21px;padding:4px 7px;border:1px solid var(--line);border-radius:3px;background:var(--surface);line-height:1.35;font-variant-numeric:tabular-nums}
+  .merge-summary.on{border-color:var(--accent);background:var(--accent-tint);color:var(--accent);font-weight:600}
+  .drop-error{font-size:11px;color:#b91c1c;background:#fee2e2;border:1px solid #fca5a5;border-radius:3px;padding:5px 7px;margin-top:6px;line-height:1.35}
   .file-del{border:none;background:none;color:var(--muted);padding:2px 5px;font-size:12px;border-radius:3px}
   .file-del:hover{color:#b91c1c;background:#fee2e2}
   .empty-files{font-size:12px;color:var(--muted);padding:4px 0}
@@ -154,10 +161,16 @@
 
   @media (max-width:780px){
     .app{height:auto;min-height:100vh;overflow:visible}
+    .topbar{height:auto;min-height:46px;flex-wrap:wrap;padding:6px 10px 7px;gap:6px}
+    .top-left{flex:1 1 140px}
+    .top-actions{flex-wrap:wrap;flex-shrink:1;gap:5px}
+    .top-actions button{padding:4px 8px;font-size:12px}
     .workspace{grid-template-columns:1fr;overflow:visible}
     .sidebar{border-right:none;border-bottom:1px solid var(--line)}
     .sheet-viewport{min-height:360px}
     .fx-sec,.doc-sub{display:none}
+    .tabbar{height:auto;min-height:32px;flex-wrap:wrap;padding:3px 8px;gap:4px}
+    .tab-note{white-space:normal}
   }
 </style>
 </head>
@@ -189,11 +202,12 @@
       <div class="side-sec">
         <div class="side-label"><span>1. 파일 입력</span><button class="ghost" id="pickBtn" style="padding:2px 6px;font-size:11.5px">+ 추가</button></div>
         <div class="drop" id="drop">
-          <div class="drop-t">CSV · TSV 파일 끌어다 놓기</div>
-          <div class="drop-s">쉼표·탭 자동 구분 · UTF-8/CP949 자동 감지</div>
-          <input type="file" id="fileInput" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" multiple class="hidden">
+          <div class="drop-t">CSV · TSV · XLSX 파일 끌어다 놓기</div>
+          <div class="drop-s">쉼표·탭 자동 구분 · UTF-8/CP949 자동 감지 · xlsx 병합 셀</div>
+          <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" multiple class="hidden">
         </div>
-        <div class="drop-note">xlsx 병합 셀 빈칸 채우기(Fill Down)는 추후 업데이트 예정입니다.</div>
+        <div class="drop-note">xlsx·xls는 첫 시트를 불러오고, 시트가 여러 개면 파일 칩에서 고를 수 있습니다. 병합 셀 빈칸은 아래 「병합 시작값으로 채우기」 옵션으로 채웁니다.</div>
+        <div class="drop-error hidden" id="dropError"></div>
       </div>
 
       <div class="side-sec">
@@ -219,6 +233,9 @@
           <label><input type="checkbox" id="optZeroGuard" checked> 엑셀용 앞자리 0 보호</label>
           <div class="opt-hint">CSV 내려받기 시 010… · 00123 · 8자리 이상 숫자를 ="…"로 감쌉니다</div>
           <label><input type="checkbox" id="optSource"> 원본 파일명(source_file) 추가</label>
+          <label><input type="checkbox" id="optMerges"> 병합 시작값으로 채우기 (Fill Down)</label>
+          <div class="opt-hint">xlsx·xls 병합 영역의 빈칸을 맨 위 시작값으로 채웁니다 (기본 꺼짐)</div>
+          <div class="merge-summary" id="mergeSummary">병합 셀 없음</div>
         </div>
       </div>
 
@@ -243,8 +260,7 @@
         <div class="empty-canvas" id="emptyCanvas">
           <div class="empty-card">
             <h2>여러 시트를 한 장으로 합쳐 보세요</h2>
-            <p>왼쪽에 CSV·TSV 파일을 끌어다 놓으면 컬럼 이름이 달라도 헤더 기준으로 자동 병합됩니다.<br>CP949(한글 엑셀) CSV도 자동으로 감지해 읽습니다.</p>
-            <p class="empty-note">xlsx 병합 셀 빈칸 채우기(Fill Down)는 현재 CSV·TSV 전용이라 추후 업데이트로 지원 예정입니다.</p>
+            <p>왼쪽에 CSV·TSV·XLSX 파일을 끌어다 놓으면 컬럼 이름이 달라도 헤더 기준으로 자동 병합됩니다.<br>CP949(한글 엑셀) CSV도 자동 감지하고, xlsx·xls 병합 셀은 「병합 시작값으로 채우기」로 채울 수 있습니다.</p>
             <div class="empty-btns">
               <button class="primary" id="emptyPickBtn">파일 선택하기</button>
               <button id="emptySampleBtn">샘플 3개로 바로 보기</button>
@@ -276,7 +292,7 @@
       <tr><td class="k">반복 자동화</td><td class="v">월별 정산 스크립트, 1페이지 업무용 웹툴 제작</td></tr>
       <tr><td class="k">수집·연동</td><td class="v">구글 시트 연동 또는 간단한 조회 화면 구성</td></tr>
     </table>
-    <p style="font-size:12px">지원 형식: CSV·TSV(UTF-8/CP949 자동 감지). xlsx 병합 셀 빈칸 채우기(Fill Down)는 추후 업데이트 예정입니다.<br>24~48시간 내 초안 전달(수정 1회 포함) · 로그인·캡차 우회 및 개인정보 대량 수집은 진행하지 않습니다.</p>
+    <p style="font-size:12px">지원 형식: CSV·TSV(UTF-8/CP949 자동 감지), XLSX·XLS(다중 시트 선택, 병합 셀은 「병합 시작값으로 채우기」 옵션).<br>24~48시간 내 초안 전달(수정 1회 포함) · 로그인·캡차 우회 및 개인정보 대량 수집은 진행하지 않습니다.</p>
     <div class="modal-links">
       <a href="https://open.kakao.com/o/sfmIpo2i" target="_blank" rel="noopener">카카오톡 오픈채팅</a>
       <a href="mailto:wotjq0101@gmail.com">wotjq0101@gmail.com</a>
@@ -284,6 +300,7 @@
   </div>
 </div>
 
+<script src="vendor/xlsx.full.min.js" onerror="window.__xlsxLoadFailed=true"></script>
 <script>
 (function(){
   function freshState(){
@@ -379,15 +396,83 @@
     return rows.filter(function(r){ return r.some(function(v){ return String(v).trim() !== ''; }); });
   }
 
+  function isXlsxName(name){ return /\.xlsx?$/i.test(String(name || '')); }
+  function isXlsName(name){ return /\.xls$/i.test(String(name || '')); }
+
+  /* xlsx·xls: 브라우저 안에서만 SheetJS로 읽음 (서버 전송 없음) */
+  function parseWorkbook(buf){
+    var wb = XLSX.read(new Uint8Array(buf), { type: 'array' });
+    return wb.SheetNames.map(function(sn){
+      var ws = wb.Sheets[sn];
+      var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', dateNF: 'yyyy-mm-dd' });
+      rows = rows.map(function(r){
+        return r.map(function(v){ return v === undefined || v === null ? '' : String(v); });
+      });
+      var merges = (ws['!merges'] || []).map(function(m){ return { s: { r: m.s.r, c: m.s.c }, e: { r: m.e.r, c: m.e.c } }; });
+      /* 뒤쪽 빈 줄만 정리 (중간 빈 줄은 병합 좌표 유지를 위해 유지) */
+      var last = -1;
+      rows.forEach(function(r, ri){ if(r.some(function(v){ return String(v).trim() !== ''; })) last = ri; });
+      merges.forEach(function(m){ if(m.e.r > last) last = m.e.r; });
+      rows = rows.slice(0, last + 1);
+      return { name: sn, rows: rows, merges: merges };
+    });
+  }
+
+  function getFileSheet(f){
+    if(f.sheets && f.sheets.length){
+      var sh = f.sheets[f.sheetIdx] || f.sheets[0];
+      return { name: sh.name, rows: sh.rows, merges: sh.merges || [] };
+    }
+    return { name: null, rows: f.rows || [], merges: [] };
+  }
+
+  /* 병합 영역을 맨 위·왼쪽 시작값으로 채움 (이미 값이 있는 셀은 덮지 않음) */
+  function fillMerges(rows, merges){
+    if(!merges || !merges.length) return { rows: rows, rowsTouched: 0, cells: 0 };
+    var out = rows.map(function(r){ return r.slice(); });
+    var touched = {}, cells = 0;
+    merges.forEach(function(m){
+      var r0 = m.s.r, c0 = m.s.c, r1 = m.e.r, c1 = m.e.c;
+      if(r0 > r1){ var tr = r0; r0 = r1; r1 = tr; }
+      if(c0 > c1){ var tc = c0; c0 = c1; c1 = tc; }
+      var anchor = (out[r0] && out[r0][c0] !== undefined) ? String(out[r0][c0]) : '';
+      if(anchor.trim() === '') return;
+      for(var r = r0; r <= r1; r++){
+        for(var c = c0; c <= c1; c++){
+          if(r === r0 && c === c0) continue;
+          while(out.length <= r) out.push([]);
+          var cur = out[r][c];
+          if(cur !== undefined && String(cur).trim() !== '') continue;
+          while(out[r].length <= c) out[r].push('');
+          out[r][c] = anchor;
+          cells++;
+          touched[r] = true;
+        }
+      }
+    });
+    return { rows: out, rowsTouched: Object.keys(touched).length, cells: cells };
+  }
+
+  function refreshMergeStats(f){
+    var sh = getFileSheet(f);
+    var st = fillMerges(sh.rows, sh.merges);
+    f.mergeCount = sh.merges.length;
+    f.fillRows = st.rowsTouched;
+    f.fillCells = st.cells;
+  }
+
   function build(){
     var useHeader = $('optHeader').checked;
     var dedupe = $('optDedupe').checked;
     var addSource = $('optSource').checked;
     var normDate = $('optDate').checked;
+    var fillOn = $('optMerges').checked;
     var headers = [], data = [], seen = {}, dup = 0, blankExcluded = 0;
 
     state.files.forEach(function(f){
-      var rows = f.rows;
+      var sh = getFileSheet(f);
+      var rows = sh.rows;
+      if(fillOn && sh.merges.length) rows = fillMerges(rows, sh.merges).rows;
       if(!rows.length) return;
       var h, body;
       if(useHeader){
@@ -466,21 +551,55 @@
       return;
     }
     var useHeader = $('optHeader').checked;
+    var fillOn = $('optMerges').checked;
     $('fileList').innerHTML = state.files.map(function(f, idx){
-      var rc = Math.max(0, f.rows.length - (useHeader ? 1 : 0));
-      var cc = f.rows[0] ? f.rows[0].length : 0;
+      var sh = getFileSheet(f);
+      var rc = Math.max(0, sh.rows.length - (useHeader ? 1 : 0));
+      var cc = sh.rows[0] ? sh.rows[0].length : 0;
       var active = String(state.activeTab) === String(idx) ? ' active' : '';
-      var encCls = 'enc-badge' + (f.enc === 'CP949' ? ' cp949' : '') + (f.buf ? '' : ' readonly');
-      var encTitle = f.buf ? '클릭해서 인코딩 전환 (UTF-8 ↔ CP949)' : '샘플 데이터 (UTF-8)';
+      var isSheetFile = !!f.sheets;
+      var encCls = 'enc-badge' + (f.enc === 'CP949' ? ' cp949' : (isSheetFile ? ' xlsx' : '')) + ((f.buf && !isSheetFile) ? '' : ' readonly');
+      var encTitle = isSheetFile ? '엑셀 파일 (인코딩 자동 감지는 CSV용)' : (f.buf ? '클릭해서 인코딩 전환 (UTF-8 ↔ CP949)' : '샘플 데이터 (UTF-8)');
+      var mergeBadge = '';
+      if(f.mergeCount > 0){
+        mergeBadge = '<span class="merge-badge' + (fillOn ? ' on' : '') + '" title="' +
+          (fillOn
+            ? f.fillRows + '행(' + f.fillCells + '셀)을 시작값으로 채웠습니다'
+            : '병합 시작값으로 채우기를 켜면 ' + f.fillRows + '행(' + f.fillCells + '셀)이 채워집니다') +
+          '">병합 ' + f.mergeCount + ' · ' + (fillOn ? (f.fillRows + '행 채움') : (f.fillRows + '행')) + '</span>';
+      }
+      var sheetSel = '';
+      if(f.sheets && f.sheets.length > 1){
+        sheetSel = '<select class="sheet-select" data-sheet-idx="' + idx + '" title="시트 선택">' +
+          f.sheets.map(function(s, si){
+            return '<option value="' + si + '"' + (si === (f.sheetIdx || 0) ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+          }).join('') + '</select>';
+      }
       return '<div class="file-item' + active + '">' +
         '<div class="file-info" data-tab="' + idx + '">' +
           '<span class="file-name">' + esc(f.name) + '</span>' +
           '<span class="file-meta"><span class="file-dims">' + rc.toLocaleString() + '행 × ' + cc + '열</span>' +
-          '<button class="' + encCls + '" data-enc-idx="' + idx + '" title="' + encTitle + '">' + esc(f.enc || 'UTF-8') + '</button></span>' +
+          '<button class="' + encCls + '" data-enc-idx="' + idx + '" title="' + encTitle + '">' + esc(f.enc || 'UTF-8') + '</button>' +
+          sheetSel + mergeBadge + '</span>' +
         '</div>' +
         '<button class="file-del" data-idx="' + idx + '" title="제거">×</button>' +
       '</div>';
     }).join('');
+  }
+
+  function renderMergeSummary(){
+    var el = $('mergeSummary');
+    var on = $('optMerges').checked;
+    var tm = 0, tr = 0, tc = 0;
+    state.files.forEach(function(f){ tm += (f.mergeCount || 0); tr += (f.fillRows || 0); tc += (f.fillCells || 0); });
+    if(!tm){ el.textContent = '병합 셀 없음'; el.className = 'merge-summary'; return; }
+    if(on){
+      el.textContent = '병합 영역 ' + tm + '개 · ' + tr + '행(' + tc + '셀) 채움';
+      el.className = 'merge-summary on';
+    } else {
+      el.textContent = '채우지 않음 · 병합 영역 ' + tm + '개 감지';
+      el.className = 'merge-summary';
+    }
   }
 
   function renderDedupeCols(){
@@ -557,17 +676,24 @@
         : ('전체 ' + state.rows.length.toLocaleString() + '행 · 중복 ' + state.dup.toLocaleString() + '행 제거됨')) + protNote;
     } else {
       var f = state.files[Number(state.activeTab)];
-      if(f && f.rows.length){
-        var useH = $('optHeader').checked;
-        if(useH){
-          cols = f.rows[0].map(function(v){ return String(v).trim(); });
-          matrix = f.rows.slice(1, 101);
-        } else {
-          var w = f.rows[0].length;
-          for(var k=0;k<w;k++) cols.push('열'+(k+1));
-          matrix = f.rows.slice(0, 100);
+      if(f){
+        var sh = getFileSheet(f);
+        var frows = sh.rows;
+        if($('optMerges').checked && sh.merges.length) frows = fillMerges(frows, sh.merges).rows;
+        if(frows.length){
+          var useH = $('optHeader').checked;
+          if(useH){
+            cols = frows[0].map(function(v){ return String(v).trim(); });
+            matrix = frows.slice(1, 101);
+          } else {
+            var w = 0;
+            frows.forEach(function(r){ if(r.length > w) w = r.length; });
+            for(var k=0;k<w;k++) cols.push('열'+(k+1));
+            matrix = frows.slice(0, 100);
+          }
+          $('tabNote').textContent = f.name + (sh.name ? ' · ' + sh.name : '') + ' 원본 미리보기 (' + matrix.length + '행)' +
+            (sh.merges.length ? (' · 병합 영역 ' + sh.merges.length + '개' + ($('optMerges').checked ? ' 채움' : ' 미채움')) : '');
         }
-        $('tabNote').textContent = f.name + ' 원본 미리보기 (' + matrix.length + '행)';
       }
     }
 
@@ -594,6 +720,7 @@
     renderTabs();
     renderSheet();
     renderDedupeCols();
+    renderMergeSummary();
   }
 
   $('grid').addEventListener('click', function(e){
@@ -614,14 +741,16 @@
   });
 
   $('fileList').addEventListener('click', function(e){
+    if(e.target.closest('.sheet-select')) return;
     var badge = e.target.closest('.enc-badge');
     if(badge){
       var ei = Number(badge.getAttribute('data-enc-idx'));
       var ef = state.files[ei];
-      if(ef && ef.buf){
+      if(ef && ef.buf && !ef.sheets){
         ef.enc = ef.enc === 'CP949' ? 'UTF-8' : 'CP949';
         ef.text = decodeBuffer(ef.buf, ef.enc);
         ef.rows = parseDelimited(ef.text);
+        refreshMergeStats(ef);
         build();
       }
       return;
@@ -640,23 +769,55 @@
     }
   });
 
+  $('fileList').addEventListener('change', function(e){
+    var sel = e.target.closest('.sheet-select');
+    if(!sel) return;
+    var idx = Number(sel.getAttribute('data-sheet-idx'));
+    var f = state.files[idx];
+    if(!f || !f.sheets) return;
+    f.sheetIdx = Number(sel.value) || 0;
+    refreshMergeStats(f);
+    build();
+  });
+
   function readWithFileReader(file){
     return new Promise(function(resolve){
       var reader = new FileReader();
       reader.onload = function(){
         var text = String(reader.result || '');
-        resolve({ name: file.name, buf: null, enc: 'UTF-8', text: text, rows: parseDelimited(text) });
+        var ent = { name: file.name, buf: null, enc: 'UTF-8', text: text, rows: parseDelimited(text) };
+        refreshMergeStats(ent);
+        resolve(ent);
       };
       reader.onerror = function(){ resolve(null); };
       reader.readAsText(file, 'UTF-8');
     });
   }
 
+  function xlsxEntry(name, buf){
+    var sheets = parseWorkbook(buf);
+    if(!sheets.length) throw new Error('empty workbook');
+    var ent = { name: name, buf: buf, enc: isXlsName(name) ? 'XLS' : 'XLSX', text: '', rows: [], sheets: sheets, sheetIdx: 0 };
+    refreshMergeStats(ent);
+    return ent;
+  }
+
   function readFileEntry(file){
+    var name = file.name || '';
+    var isSheetFile = isXlsxName(name) || isXlsName(name);
     if(file.arrayBuffer){
       return file.arrayBuffer().then(function(buf){
+        if(isSheetFile){
+          if(typeof XLSX === 'undefined' || window.__xlsxLoadFailed){
+            return { error: name + ': 엑셀 읽기 라이브러리를 불러오지 못해 읽지 못했습니다. 새로고침 후 다시 시도해 주세요.' };
+          }
+          try { return xlsxEntry(name, buf); }
+          catch(err){ return { error: name + ': 엑셀 파일을 읽지 못했습니다. (손상되었거나 지원하지 않는 형식)' }; }
+        }
         var det = detectAndDecode(buf);
-        return { name: file.name, buf: buf, enc: det.enc, text: det.text, rows: parseDelimited(det.text) };
+        var ent = { name: name, buf: buf, enc: det.enc, text: det.text, rows: parseDelimited(det.text) };
+        refreshMergeStats(ent);
+        return ent;
       }).catch(function(){ return readWithFileReader(file); });
     }
     return readWithFileReader(file);
@@ -665,8 +826,20 @@
   function addFiles(list){
     var arr = Array.prototype.slice.call(list);
     if(!arr.length) return;
+    var errEl = $('dropError');
+    errEl.classList.add('hidden');
+    errEl.textContent = '';
     Promise.all(arr.map(readFileEntry)).then(function(entries){
-      entries.forEach(function(en){ if(en) state.files.push(en); });
+      var errs = [];
+      entries.forEach(function(en){
+        if(!en) return;
+        if(en.error){ errs.push(en.error); return; }
+        state.files.push(en);
+      });
+      if(errs.length){
+        errEl.textContent = errs.join(' ');
+        errEl.classList.remove('hidden');
+      }
       state.activeTab = 'merged';
       build();
     });
@@ -708,6 +881,7 @@
   $('optDate').addEventListener('change', build);
   $('optZeroGuard').addEventListener('change', build);
   $('optBlankDedupe').addEventListener('change', build);
+  $('optMerges').addEventListener('change', build);
 
   $('dedupeCols').addEventListener('click', function(e){
     var chip = e.target.closest('.col-chip');
