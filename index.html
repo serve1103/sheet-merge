@@ -168,7 +168,7 @@
   .modal-links a:hover{border-color:var(--accent);color:var(--accent);text-decoration:none}
 
   /* Duplicate-diff comparison modal */
-  .modal-diff{max-width:980px;width:100%;max-height:88vh;display:flex;flex-direction:column;padding:18px 20px;min-width:0}
+  .modal-diff{max-width:980px;width:100%;max-height:76vh;display:flex;flex-direction:column;padding:18px 20px;min-width:0}
   .modal-diff .modal-head{margin-bottom:6px;flex-shrink:0}
   .diff-lead{margin:0 0 10px !important;font-size:12.5px !important;color:var(--muted);flex-shrink:0;line-height:1.45}
   .diff-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:#f8f8f5;border:1px solid var(--line);border-radius:4px;flex-shrink:0}
@@ -207,6 +207,42 @@
   .rowmeta{display:block;font-size:10px;color:var(--muted);margin-top:2px;font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .cell-empty{color:#a3a39b;font-weight:400}
 
+  /* v5: 빠지는 행 요약 & 되돌리기 */
+  .drop-summary{margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:#f8f8f5;font-size:12px;line-height:1.45;flex-shrink:0;max-height:132px;overflow:auto}
+  .drop-summary.has-drops{border-color:#d9b65c;background:#fdf1d6}
+  .drop-summary-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;color:var(--ink);margin-bottom:3px}
+  .drop-summary.has-drops .drop-summary-head{color:#7a5a00}
+  .drop-summary-count{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px;background:#fff;border:1px solid #d9b65c;color:#7a5a00;font-variant-numeric:tabular-nums}
+  .drop-summary-sub{font-weight:500;color:var(--muted);font-size:11px}
+  .drop-summary-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:2px}
+  .drop-summary-list li{font-size:11.5px;color:#5a4300;overflow-wrap:anywhere}
+  .drop-summary-list .ds-key{font-weight:700;color:#7a5a00}
+  .drop-summary-list .ds-src{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  .drop-confirm{margin:0 0 10px;padding:10px 12px;border:1.5px solid #b98900;border-radius:5px;background:#fffaf0;flex-shrink:0}
+  .drop-confirm-head{font-size:12.5px;font-weight:700;color:#7a5a00;margin-bottom:3px}
+  .drop-confirm-lead{font-size:12px;color:#5a4300;margin:0 0 6px}
+  .drop-confirm ul{margin:0 0 8px;padding-left:16px;font-size:11.5px;color:#5a4300;max-height:92px;overflow:auto}
+  .drop-confirm li{margin-bottom:2px;overflow-wrap:anywhere}
+  .drop-confirm-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .drop-confirm-actions .apply{background:#8a5a00;border-color:#8a5a00;color:#fff}
+  .drop-confirm-actions .apply:hover:not(:disabled){background:#6f4800}
+  .group-drops{margin:0;padding:6px 10px;border-top:1px solid var(--line);background:#fafaf7;font-size:11.5px;color:var(--muted);line-height:1.45}
+  .group-drops.active{background:#fdf1d6;color:#5a4300;border-top-color:#e6cd90}
+  .group-drops .gd-badge{display:inline-block;font-size:10px;font-weight:700;padding:0 5px;border-radius:3px;border:1px solid var(--line-strong);background:#fff;color:var(--muted);margin-right:5px;line-height:1.6}
+  .group-drops.active .gd-badge{border-color:#d9b65c;color:#7a5a00}
+  .group-drops ul{margin:3px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:1px}
+  .group-drops li{font-size:11px;overflow-wrap:anywhere}
+  .group-drops .gd-src{font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+  .group-drops.active .gd-src{color:#7a5a00}
+  .undo-bar{position:fixed;left:50%;bottom:46px;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;background:#18181b;color:#fff;padding:7px 8px 7px 14px;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28);font-size:12.5px;max-width:calc(100vw - 20px);line-height:1.4}
+  .undo-bar .undo-msg{min-width:0;overflow-wrap:anywhere}
+  .undo-bar .undo-msg b{color:#ffd66b}
+  .undo-bar button{border:none;background:#fff;color:#18181b;padding:4px 10px;font-size:12px;flex-shrink:0}
+  .undo-bar button:hover:not(:disabled){background:#ffe9a8}
+  .undo-bar button.undo-x{background:transparent;color:#c9c9c2;padding:4px 6px}
+  .undo-bar button.undo-x:hover{background:rgba(255,255,255,.14);color:#fff}
+  .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:71;background:#fdf1d6;border:1px solid #d9b65c;color:#7a5a00;font-size:12px;font-weight:600;padding:6px 12px;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,.14);max-width:calc(100vw - 20px);text-align:center;line-height:1.4}
+
   .hidden{display:none !important}
 
   @media (max-width:780px){
@@ -221,9 +257,11 @@
     .fx-sec,.doc-sub{display:none}
     .tabbar{height:auto;min-height:32px;flex-wrap:wrap;padding:3px 8px;gap:4px}
     .tab-note{white-space:normal}
-    .modal-diff{padding:14px 12px}
+    .modal-diff{padding:14px 12px;max-height:76vh}
     .diff-toolbar{align-items:flex-start}
     table.diff-table td.rowstat,table.diff-table th.rowstat{min-width:96px;max-width:120px}
+    .undo-bar{bottom:10px;padding:6px 8px 6px 10px;gap:6px;font-size:12px}
+    .toast{bottom:64px}
   }
 </style>
 </head>
@@ -352,6 +390,8 @@
         <button id="diffAllFirst" type="button">모두 첫 행만 남기기</button>
       </div>
     </div>
+    <div class="drop-confirm hidden" id="dropConfirm" role="alertdialog" aria-live="polite"></div>
+    <div class="drop-summary" id="dropSummary" aria-live="polite"></div>
     <div class="diff-body" id="diffBody"></div>
     <div class="diff-foot"><button class="primary" id="diffDoneBtn" type="button">확인</button></div>
   </div>
@@ -377,11 +417,18 @@
   </div>
 </div>
 
+<div class="undo-bar hidden" id="undoBar" role="status">
+  <span class="undo-msg" id="undoMsg"></span>
+  <button type="button" id="undoBtn">↩ 되돌리기</button>
+  <button type="button" class="undo-x" id="undoDismiss" title="배너 닫기">×</button>
+</div>
+<div class="toast hidden" id="toast" role="status"></div>
+
 <script src="vendor/xlsx.full.min.js" onerror="window.__xlsxLoadFailed=true"></script>
 <script>
 (function(){
   function freshState(){
-    return { files: [], rows: [], headers: [], dataHeaders: [], dedupeCols: [], blankExcluded: 0, protectCount: 0, dup: 0, conflictGroups: [], groupOverrides: {}, activeTab: 'merged', selectedCell: null };
+    return { files: [], rows: [], headers: [], dataHeaders: [], dedupeCols: [], blankExcluded: 0, protectCount: 0, dup: 0, autoDupDropped: 0, conflictGroups: [], groupOverrides: {}, activeTab: 'merged', selectedCell: null };
   }
   var state = freshState();
   var $ = function(id){ return document.getElementById(id); };
@@ -553,7 +600,7 @@
     var addSource = $('optSource').checked;
     var normDate = $('optDate').checked;
     var fillOn = $('optMerges').checked;
-    var headers = [], data = [], dup = 0, blankExcluded = 0;
+    var headers = [], data = [], dup = 0, blankExcluded = 0, autoDupDropped = 0;
 
     state.files.forEach(function(f){
       var sh = getFileSheet(f);
@@ -624,7 +671,7 @@
         });
         if(!diffCols.length){
           /* 완전히 같은 중복 행은 항상 첫 행만 남김 */
-          for(var di=1; di<gRows.length; di++){ gRows[di].__drop = true; dup++; }
+          for(var di=1; di<gRows.length; di++){ gRows[di].__drop = true; dup++; autoDupDropped++; }
           return;
         }
         var override = state.groupOverrides[key];
@@ -656,6 +703,7 @@
     state.headers = finalHeaders;
     state.rows = out;
     state.dup = dup;
+    state.autoDupDropped = autoDupDropped;
     state.blankExcluded = blankExcluded;
     var pc = 0;
     if($('optZeroGuard').checked){
@@ -669,6 +717,174 @@
   }
 
   function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  /* ===== v5: 빠지는 행 요약 & 되돌리기 ===== */
+  var undoStack = [];
+  var toastTimer = null;
+
+  function showToast(msg){
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    if(toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.add('hidden'); toastTimer = null; }, 4500);
+  }
+
+  function snapshotState(){
+    return {
+      files: state.files.map(function(f){ return Object.assign({}, f); }),
+      dedupeCols: state.dedupeCols.slice(),
+      groupOverrides: Object.assign({}, state.groupOverrides),
+      activeTab: state.activeTab,
+      opts: {
+        header: $('optHeader').checked, dedupe: $('optDedupe').checked, source: $('optSource').checked,
+        date: $('optDate').checked, zero: $('optZeroGuard').checked, blank: $('optBlankDedupe').checked,
+        merges: $('optMerges').checked, phone: $('optPhoneNorm').checked, keepConflict: $('optKeepConflict').checked
+      }
+    };
+  }
+
+  function pushUndo(label){
+    undoStack.push({ label: label, dropped: null, snapshot: snapshotState() });
+    if(undoStack.length > 20) undoStack.shift();
+  }
+
+  function commitUndo(dropped){
+    var top = undoStack[undoStack.length - 1];
+    if(top) top.dropped = dropped;
+    updateUndoBar();
+  }
+
+  function updateUndoBar(){
+    var bar = $('undoBar');
+    var top = undoStack[undoStack.length - 1];
+    if(!top){ bar.classList.add('hidden'); return; }
+    var msg = $('undoMsg');
+    if(top.dropped > 0){
+      msg.innerHTML = '<b>' + top.dropped.toLocaleString() + '행</b>이 빠졌습니다 · ' + esc(top.label);
+    } else if(top.dropped < 0){
+      msg.innerHTML = '<b>' + Math.abs(top.dropped).toLocaleString() + '행</b>이 다시 포함되었습니다 · ' + esc(top.label);
+    } else {
+      msg.textContent = top.label + ' 적용됨';
+    }
+    bar.classList.remove('hidden');
+  }
+
+  function restoreSnapshot(s){
+    state.files = s.files.map(function(f){ return Object.assign({}, f); });
+    state.dedupeCols = s.dedupeCols.slice();
+    state.groupOverrides = Object.assign({}, s.groupOverrides);
+    state.activeTab = s.activeTab;
+    $('optHeader').checked = s.opts.header;
+    $('optDedupe').checked = s.opts.dedupe;
+    $('optSource').checked = s.opts.source;
+    $('optDate').checked = s.opts.date;
+    $('optZeroGuard').checked = s.opts.zero;
+    $('optBlankDedupe').checked = s.opts.blank;
+    $('optMerges').checked = s.opts.merges;
+    $('optPhoneNorm').checked = s.opts.phone;
+    $('optKeepConflict').checked = s.opts.keepConflict;
+    hideDropConfirm();
+    build();
+  }
+
+  function undoLast(){
+    var u = undoStack.pop();
+    if(!u) return;
+    restoreSnapshot(u.snapshot);
+    updateUndoBar();
+    showToast('되돌렸습니다 · ' + u.label + ' 전 상태로 복원 (' + state.rows.length.toLocaleString() + '행)');
+  }
+
+  function dropKeyText(g){
+    return g.keyVals.map(function(kv){
+      var v = String(kv.val).trim();
+      return kv.col + ' ' + (v === '' ? '(빈칸)' : v);
+    }).join(' · ');
+  }
+
+  function dropRowLine(g, r){
+    var parts = g.diffCols.map(function(c){
+      var v = r[c] === undefined ? '' : String(r[c]);
+      return c + ' ' + (v === '' ? '(빈칸)' : v);
+    });
+    return { seq: r.__seq || '?', src: r.__src || '', text: parts.join(' · ') };
+  }
+
+  function groupDropItems(g){
+    var out = [];
+    for(var i = 1; i < g.rows.length; i++){ out.push(dropRowLine(g, g.rows[i])); }
+    return out;
+  }
+
+  function groupDropsHtml(g){
+    var items = groupDropItems(g);
+    if(!items.length) return '';
+    var active = g.decision === 'keep-first';
+    var lis = items.map(function(it){
+      return '<li>원본 ' + it.seq + '행 <span class="gd-src">' + esc(it.src) + '</span> — ' + esc(it.text) + '</li>';
+    }).join('');
+    return '<div class="group-drops' + (active ? ' active' : '') + '">' +
+      '<span class="gd-badge">' + (active ? '제외됨' : '미리보기') + '</span>' +
+      (active ? ('빠진 행 ' + items.length + '행') : ('첫 행만 남기면 ' + items.length + '행 제외')) +
+      ' (첫 행 유지)<ul>' + lis + '</ul></div>';
+  }
+
+  function renderDropSummary(){
+    var el = $('dropSummary');
+    var gs = state.conflictGroups || [];
+    var dropped = [];
+    gs.forEach(function(g){
+      if(g.decision !== 'keep-first') return;
+      groupDropItems(g).forEach(function(it){ dropped.push({ g: g, it: it }); });
+    });
+    var auto = state.autoDupDropped || 0;
+    var autoNote = auto ? (' · 값이 완전히 같은 중복 ' + auto + '행은 자동 제외') : '';
+    if(!dropped.length){
+      el.className = 'drop-summary';
+      el.innerHTML = '<div class="drop-summary-head">빠지는 행 요약</div>' +
+        '<div class="drop-summary-sub">' + (gs.length ? '지금은 모든 그룹을 둘 다 유지합니다.' : '빠지는 행이 없습니다.') + autoNote + '</div>';
+      return;
+    }
+    var lis = dropped.map(function(d){
+      return '<li><span class="ds-key">' + esc(dropKeyText(d.g)) + '</span> → 원본 ' + d.it.seq +
+        '행 <span class="ds-src">' + esc(d.it.src) + '</span> · ' + esc(d.it.text) + '</li>';
+    }).join('');
+    el.className = 'drop-summary has-drops';
+    el.innerHTML = '<div class="drop-summary-head">빠지는 행 요약 <span class="drop-summary-count">' + dropped.length + '행 제외</span>' +
+      '<span class="drop-summary-sub">첫 행만 남기기를 적용한 그룹 기준' + autoNote + '</span></div>' +
+      '<ul class="drop-summary-list">' + lis + '</ul>';
+  }
+
+  function buildDropConfirmHtml(){
+    var gs = state.conflictGroups || [];
+    var pending = gs.filter(function(g){ return g.decision !== 'keep-first'; });
+    var rows = 0;
+    pending.forEach(function(g){ rows += g.rows.length - 1; });
+    if(!rows) return '';
+    var auto = state.autoDupDropped || 0;
+    var lis = pending.map(function(g){
+      var items = groupDropItems(g);
+      var lines = items.map(function(it){
+        return '원본 ' + it.seq + '행(' + it.src + ') · ' + it.text;
+      }).join(' / ');
+      return '<li><b>' + esc(dropKeyText(g)) + '</b> — ' + items.length + '행 제외: ' + esc(lines) + '</li>';
+    }).join('');
+    return '<div class="drop-confirm-head">모두 첫 행만 남기기 — 빠지는 행 요약</div>' +
+      '<p class="drop-confirm-lead">' + pending.length + '개 그룹에서 <b>' + rows + '행</b>이 제외됩니다. 그룹마다 첫 행은 유지됩니다.' +
+      (auto ? ' (값이 완전히 같은 중복 ' + auto + '행은 처음부터 자동 제외)' : '') + '</p>' +
+      '<ul>' + lis + '</ul>' +
+      '<div class="drop-confirm-actions">' +
+        '<button type="button" class="apply" id="dropConfirmApply">' + rows + '행 제외 적용</button>' +
+        '<button type="button" id="dropConfirmCancel">취소</button>' +
+      '</div>';
+  }
+
+  function hideDropConfirm(){
+    var p = $('dropConfirm');
+    p.classList.add('hidden');
+    p.innerHTML = '';
+  }
 
   function renderFileList(){
     $('fileCountLabel').textContent = state.files.length + '개';
@@ -786,6 +1002,7 @@
   function renderDiffModal(){
     var bg = $('diffBg');
     if(bg.classList.contains('hidden')) return;
+    hideDropConfirm();
     var body = $('diffBody');
     var prevScroll = body.scrollTop;
     var gs = state.conflictGroups || [];
@@ -795,6 +1012,7 @@
       $('diffStats').textContent = '그룹 0개';
       $('diffAllKeep').disabled = true;
       $('diffAllFirst').disabled = true;
+      $('dropSummary').classList.add('hidden');
       body.innerHTML = '<div class="diff-empty">다른 값이 있는 중복 그룹이 없습니다.</div>';
       return;
     }
@@ -804,10 +1022,12 @@
       if(g.decision === 'keep-all') kept++;
       else { firstOnly++; dropRows += g.rows.length - 1; }
     });
-    $('diffLead').textContent = '중복 기준 컬럼 값은 같지만 다른 컬럼 값이 서로 다른 그룹 ' + gs.length + '건입니다. 유지될 행과 삭제 후보 행을 나란히 비교하고, 그룹별로 「둘 다 유지」 또는 「첫 행만 남기기」를 고르세요. 노란 칸이 값이 다른 컬럼이고 선택은 바로 병합 결과에 반영됩니다.';
+    $('diffLead').textContent = '중복 기준 컬럼 값은 같지만 다른 컬럼 값이 서로 다른 그룹 ' + gs.length + '건입니다. 유지될 행과 삭제 후보 행을 나란히 비교하고, 그룹별로 「둘 다 유지」 또는 「첫 행만 남기기」를 고르세요. 노란 칸이 값이 다른 컬럼이고 선택은 바로 병합 결과에 반영됩니다. 「모두 첫 행만 남기기」는 적용 전에 빠지는 행 요약을 먼저 보여 주고, 적용 후에는 아래 되돌리기 배너로 바로 복구할 수 있습니다.';
     $('diffStats').textContent = '그룹 ' + gs.length + '개(' + totalRows.toLocaleString() + '행) · 둘 다 유지 ' + kept + '그룹 · 첫 행만 남기기 ' + firstOnly + '그룹 → ' + dropRows.toLocaleString() + '행 삭제';
     $('diffAllKeep').disabled = false;
     $('diffAllFirst').disabled = false;
+    $('diffAllFirst').title = '적용 전에 빠지는 행 요약을 먼저 보여 줍니다';
+    $('dropSummary').classList.remove('hidden');
 
     body.innerHTML = gs.map(function(g, gi){
       var keyCols = {};
@@ -851,9 +1071,11 @@
       }).join('');
 
       return '<section class="diff-group" data-group-idx="' + gi + '">' + headHtml +
-        '<div class="diff-table-wrap"><table class="diff-table">' + thead + '<tbody>' + rowsHtml + '</tbody></table></div></section>';
+        '<div class="diff-table-wrap"><table class="diff-table">' + thead + '<tbody>' + rowsHtml + '</tbody></table></div>' +
+        groupDropsHtml(g) + '</section>';
     }).join('');
     body.scrollTop = prevScroll;
+    renderDropSummary();
   }
 
   function openDiffModal(){
@@ -1000,9 +1222,14 @@
     var del = e.target.closest('.file-del');
     if(del){
       var idx = Number(del.getAttribute('data-idx'));
+      var beforeRows = state.rows.length;
+      var fname = state.files[idx] ? state.files[idx].name : '';
+      pushUndo('파일 제거: ' + fname);
       state.files.splice(idx, 1);
       state.groupOverrides = {};
       build();
+      commitUndo(beforeRows - state.rows.length);
+      showToast('파일을 제거했습니다 · 되돌리기로 복구할 수 있습니다');
       return;
     }
     var info = e.target.closest('.file-info');
@@ -1086,6 +1313,8 @@
       }
       state.activeTab = 'merged';
       state.groupOverrides = {};
+      undoStack = [];
+      updateUndoBar();
       build();
     });
   }
@@ -1098,6 +1327,8 @@
     ];
     state.activeTab = 'merged';
     state.groupOverrides = {};
+    undoStack = [];
+    updateUndoBar();
     build();
   }
 
@@ -1117,8 +1348,16 @@
   $('emptySampleBtn').addEventListener('click', loadSample);
 
   $('resetBtn').addEventListener('click', function(){
+    var beforeRows = state.rows.length;
+    var had = state.files.length > 0;
+    if(had) pushUndo('전체 비우기');
     state = freshState();
+    hideDropConfirm();
     renderAll();
+    if(had){
+      commitUndo(beforeRows);
+      showToast('전체 비웠습니다 · 되돌리기로 복구할 수 있습니다');
+    }
   });
 
   $('optHeader').addEventListener('change', function(){ state.groupOverrides = {}; build(); });
@@ -1151,16 +1390,65 @@
     var gi = Number(btn.getAttribute('data-group'));
     var g = state.conflictGroups[gi];
     if(!g) return;
-    state.groupOverrides[g.key] = btn.getAttribute('data-decision');
+    var decision = btn.getAttribute('data-decision');
+    if(g.decision === decision) return;
+    var beforeRows = state.rows.length;
+    var label = (decision === 'keep-first') ? ('그룹 ' + (gi + 1) + ' 첫 행만 남기기') : ('그룹 ' + (gi + 1) + ' 둘 다 유지');
+    pushUndo(label);
+    state.groupOverrides[g.key] = decision;
     build();
+    var delta = beforeRows - state.rows.length;
+    commitUndo(delta);
+    if(decision === 'keep-first') showToast('그룹 ' + (gi + 1) + ' 첫 행만 남기기 · ' + delta + '행 제외됨');
+    else showToast('그룹 ' + (gi + 1) + ' 둘 다 유지 · ' + Math.max(0, -delta) + '행 다시 포함');
   });
   $('diffAllKeep').addEventListener('click', function(){
-    (state.conflictGroups || []).forEach(function(g){ state.groupOverrides[g.key] = 'keep-all'; });
+    var gs = state.conflictGroups || [];
+    if(!gs.some(function(g){ return g.decision !== 'keep-all'; })){
+      showToast('이미 모든 그룹을 둘 다 유지하고 있습니다');
+      return;
+    }
+    var beforeRows = state.rows.length;
+    pushUndo('모두 둘 다 유지');
+    gs.forEach(function(g){ state.groupOverrides[g.key] = 'keep-all'; });
     build();
+    var delta = beforeRows - state.rows.length;
+    commitUndo(delta);
+    showToast('모두 둘 다 유지 · ' + Math.max(0, -delta) + '행 다시 포함');
   });
   $('diffAllFirst').addEventListener('click', function(){
-    (state.conflictGroups || []).forEach(function(g){ state.groupOverrides[g.key] = 'keep-first'; });
-    build();
+    var html = buildDropConfirmHtml();
+    if(!html){
+      showToast('이미 모든 그룹을 첫 행만 남기기로 두었습니다');
+      return;
+    }
+    var panel = $('dropConfirm');
+    panel.innerHTML = html;
+    panel.classList.remove('hidden');
+  });
+  $('dropConfirm').addEventListener('click', function(e){
+    if(e.target.closest('#dropConfirmCancel')){ hideDropConfirm(); return; }
+    if(e.target.closest('#dropConfirmApply')){
+      var beforeRows = state.rows.length;
+      pushUndo('모두 첫 행만 남기기');
+      (state.conflictGroups || []).forEach(function(g){ state.groupOverrides[g.key] = 'keep-first'; });
+      build();
+      var delta = beforeRows - state.rows.length;
+      commitUndo(delta);
+      showToast('모두 첫 행만 남기기 적용 · ' + delta + '행 제외됨');
+    }
+  });
+  $('undoBtn').addEventListener('click', undoLast);
+  $('undoDismiss').addEventListener('click', function(){ $('undoBar').classList.add('hidden'); });
+  document.addEventListener('keydown', function(e){
+    var k = (e.key || '').toLowerCase();
+    if((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && k === 'z'){
+      var t = e.target;
+      if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if(!undoStack.length) return;
+      e.preventDefault();
+      undoLast();
+    }
   });
 
   $('downloadBtn').addEventListener('click', function(){
