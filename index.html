@@ -243,6 +243,18 @@
   .undo-bar button.undo-x:hover{background:rgba(255,255,255,.14);color:#fff}
   .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:71;background:#fdf1d6;border:1px solid #d9b65c;color:#7a5a00;font-size:12px;font-weight:600;padding:6px 12px;border-radius:5px;box-shadow:0 4px 14px rgba(0,0,0,.14);max-width:calc(100vw - 20px);text-align:center;line-height:1.4}
 
+  /* v6: 제외한 행 로그 내려받기 */
+  .log-wrap{position:relative;display:inline-flex}
+  .log-btn .log-count{font-family:var(--mono);font-size:10.5px;font-weight:700;padding:0 5px;border-radius:3px;background:#fdf1d6;border:1px solid #d9b65c;color:#7a5a00;line-height:1.6;font-variant-numeric:tabular-nums}
+  .log-btn .log-caret{font-size:10px;color:var(--muted);line-height:1}
+  .log-menu{position:fixed;z-index:90;width:256px;max-width:calc(100vw - 16px);background:var(--surface);border:1px solid var(--line-strong);border-radius:5px;box-shadow:0 10px 26px rgba(0,0,0,.16);padding:5px;display:flex;flex-direction:column;gap:2px}
+  .log-menu-head{padding:5px 7px 7px;border-bottom:1px solid var(--line);margin-bottom:3px;display:flex;flex-direction:column;gap:1px}
+  .log-menu-head b{font-size:12px;color:var(--ink)}
+  .log-menu-head span{font-size:11px;color:var(--muted)}
+  .log-menu button{width:100%;flex-direction:column;align-items:flex-start;gap:0;text-align:left;border:1px solid transparent;background:transparent;padding:6px 7px;white-space:normal;font-size:12.5px}
+  .log-menu button:hover:not(:disabled){background:#f1f6f2;border-color:var(--line)}
+  .log-menu .lm-sub{font-size:10.5px;font-weight:500;color:var(--muted);margin-top:1px}
+
   .hidden{display:none !important}
 
   @media (max-width:780px){
@@ -277,6 +289,17 @@
       <button id="sampleBtn">샘플 3개 불러오기</button>
       <button class="ghost" id="resetBtn">비우기</button>
       <button class="primary" id="downloadBtn" disabled>CSV 내려받기</button>
+      <div class="log-wrap">
+        <button id="logBtn" class="log-btn" aria-haspopup="menu" aria-expanded="false" disabled title="제외된 행이 없습니다">제외 행 로그 <span class="log-caret">▾</span></button>
+        <div class="log-menu hidden" id="logMenu" role="menu" aria-label="제외된 행 로그 내려받기">
+          <div class="log-menu-head">
+            <b id="logMenuCount">제외된 행 없음</b>
+            <span id="logMenuBreak">병합 결과에서 빠진 행이 없습니다</span>
+          </div>
+          <button type="button" role="menuitem" id="logCsvBtn">CSV로 내려받기 <span class="lm-sub">엑셀에서 바로 열림 · UTF-8 BOM</span></button>
+          <button type="button" role="menuitem" id="logJsonBtn">JSON으로 내려받기 <span class="lm-sub">자동화·감사 시스템용</span></button>
+        </div>
+      </div>
       <button class="ghost" id="infoBtn">제작 문의</button>
     </div>
   </header>
@@ -428,7 +451,7 @@
 <script>
 (function(){
   function freshState(){
-    return { files: [], rows: [], headers: [], dataHeaders: [], dedupeCols: [], blankExcluded: 0, protectCount: 0, dup: 0, autoDupDropped: 0, conflictGroups: [], groupOverrides: {}, activeTab: 'merged', selectedCell: null };
+    return { files: [], rows: [], headers: [], dataHeaders: [], dedupeCols: [], blankExcluded: 0, protectCount: 0, dup: 0, autoDupDropped: 0, conflictGroups: [], groupOverrides: {}, excluded: [], activeTab: 'merged', selectedCell: null };
   }
   var state = freshState();
   var $ = function(id){ return document.getElementById(id); };
@@ -621,7 +644,7 @@
       h.forEach(function(name){
         if(name && headers.indexOf(name) === -1){ headers.push(name); }
       });
-      body.forEach(function(r){
+      body.forEach(function(r, ridx){
         var o = {};
         h.forEach(function(name, idx){
           if(!name) return;
@@ -630,6 +653,8 @@
           o[name] = v;
         });
         o.__src = f.name;
+        o.__sheet = sh.name || '';
+        o.__row = ridx + (useHeader ? 2 : 1); /* 원본 파일 기준 행 번호 (헤더가 1행) */
         data.push(o);
       });
     });
@@ -660,6 +685,8 @@
       groupOrder.forEach(function(key){
         var gRows = groups[key];
         if(gRows.length < 2) return;
+        var keyValsArr = dedupeCols.map(function(h){ return { col: h, val: gRows[0][h] === undefined ? '' : String(gRows[0][h]) }; });
+        gRows.forEach(function(r){ r.__keyVals = keyValsArr; });
         var diffCols = [];
         headers.forEach(function(h){
           if(keyColSet[h]) return;
@@ -671,7 +698,7 @@
         });
         if(!diffCols.length){
           /* 완전히 같은 중복 행은 항상 첫 행만 남김 */
-          for(var di=1; di<gRows.length; di++){ gRows[di].__drop = true; dup++; autoDupDropped++; }
+          for(var di=1; di<gRows.length; di++){ gRows[di].__drop = true; gRows[di].__dropReason = '동일 중복'; gRows[di].__kept = gRows[0]; dup++; autoDupDropped++; }
           return;
         }
         var override = state.groupOverrides[key];
@@ -684,11 +711,28 @@
           decision: decision
         });
         if(decision === 'keep-first'){
-          for(var di2=1; di2<gRows.length; di2++){ gRows[di2].__drop = true; dup++; }
+          for(var di2=1; di2<gRows.length; di2++){ gRows[di2].__drop = true; gRows[di2].__dropReason = '첫 행만 남기기'; gRows[di2].__kept = gRows[0]; dup++; }
         }
       });
     }
     var out = data.filter(function(o){ return !o.__drop; });
+    /* v6: 병합 결과에서 제외된 행 로그 (제외 사유·기준 키·원본 위치·원본 행 데이터) */
+    state.excluded = data.filter(function(o){ return o.__drop; }).map(function(o){
+      var rowData = {};
+      headers.forEach(function(h){ rowData[h] = o[h] === undefined ? '' : String(o[h]); });
+      var kvs = o.__keyVals || [];
+      return {
+        reason: o.__dropReason || '중복',
+        keyVals: kvs,
+        key: kvs.map(function(kv){ var kvv = String(kv.val).trim(); return kv.col + ' ' + (kvv === '' ? '(빈칸)' : kvv); }).join(' · '),
+        file: o.__src || '',
+        sheet: o.__sheet || '',
+        row: o.__row || '',
+        seq: o.__seq || '',
+        kept: o.__kept ? { file: o.__kept.__src || '', sheet: o.__kept.__sheet || '', row: o.__kept.__row || '', seq: o.__kept.__seq || '' } : null,
+        data: rowData
+      };
+    });
     state.conflictGroups = conflictGroups;
     var liveKeys = {};
     conflictGroups.forEach(function(g){ liveKeys[g.key] = true; });
@@ -1184,6 +1228,136 @@
     renderMergeSummary();
     renderConflictBadge();
     renderDiffModal();
+    renderLogExport();
+  }
+
+  /* ===== v6: 제외한 행 로그 내려받기 ===== */
+  var LOG_COLS = ['제외 사유', '기준 키', '원본 파일명', '원본 시트명', '원본 행 번호', '병합 순번', '유지된 행'];
+
+  function logKeptText(e){
+    if(!e.kept) return '';
+    return e.kept.file + ' ' + e.kept.row + '행 · 병합 순번 ' + e.kept.seq;
+  }
+
+  function excludedCounts(){
+    var ex = state.excluded || [];
+    var c = { auto: 0, first: 0 };
+    ex.forEach(function(e){ if(e.reason === '동일 중복') c.auto++; else c.first++; });
+    return c;
+  }
+
+  function closeLogMenu(){
+    var m = $('logMenu');
+    if(!m.classList.contains('hidden')){
+      m.classList.add('hidden');
+      $('logBtn').setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function openLogMenu(){
+    var btn = $('logBtn');
+    if(btn.disabled) return;
+    var m = $('logMenu');
+    m.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    var r = btn.getBoundingClientRect();
+    var mw = m.offsetWidth, mh = m.offsetHeight;
+    var left = Math.min(Math.max(8, r.right - mw), window.innerWidth - mw - 8);
+    var top = r.bottom + 6;
+    if(top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+    m.style.left = Math.round(left) + 'px';
+    m.style.top = Math.round(top) + 'px';
+  }
+
+  function renderLogExport(){
+    var ex = state.excluded || [];
+    var btn = $('logBtn');
+    var c = excludedCounts();
+    if(!ex.length){
+      btn.disabled = true;
+      btn.title = '제외된 행이 없습니다';
+      btn.innerHTML = '제외 행 로그 <span class="log-caret">▾</span>';
+      $('logMenuCount').textContent = '제외된 행 없음';
+      $('logMenuBreak').textContent = '병합 결과에서 빠진 행이 없습니다';
+      closeLogMenu();
+      return;
+    }
+    btn.disabled = false;
+    btn.title = '병합 결과에서 제외된 ' + ex.length.toLocaleString() + '행을 로그 파일로 내려받습니다';
+    btn.innerHTML = '제외 행 로그 <span class="log-count">' + ex.length.toLocaleString() + '</span> <span class="log-caret">▾</span>';
+    $('logMenuCount').textContent = '제외된 행 ' + ex.length.toLocaleString() + '행';
+    var parts = [];
+    if(c.auto) parts.push('값이 같은 중복 ' + c.auto.toLocaleString());
+    if(c.first) parts.push('첫 행만 남기기 ' + c.first.toLocaleString());
+    $('logMenuBreak').textContent = parts.join(' · ');
+  }
+
+  function saveBlob(blob, filename){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  function logOrigHeaders(){
+    var used = {};
+    LOG_COLS.forEach(function(h){ used[h] = true; });
+    return (state.dataHeaders || []).map(function(h){ return used[h] ? (h + ' (원본)') : h; });
+  }
+
+  function downloadExcludedCsv(){
+    var ex = state.excluded || [];
+    if(!ex.length) return;
+    var guard = $('optZeroGuard').checked;
+    var origCols = state.dataHeaders || [];
+    var head = LOG_COLS.concat(logOrigHeaders());
+    var lines = [head.map(csvCell).join(',')];
+    ex.forEach(function(e){
+      var vals = [e.reason, e.key, e.file, e.sheet, e.row, e.seq, logKeptText(e)].concat(origCols.map(function(c){ return e.data[c] === undefined ? '' : e.data[c]; }));
+      lines.push(vals.map(function(v){
+        v = v === undefined || v === null ? '' : String(v);
+        if(guard && isZeroRisk(v)) return csvCell('="' + v.replace(/"/g, '""') + '"');
+        return csvCell(v);
+      }).join(','));
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    saveBlob(blob, '제외된행로그_' + new Date().toISOString().slice(0, 10) + '.csv');
+    closeLogMenu();
+    showToast('제외된 행 ' + ex.length.toLocaleString() + '행 로그를 CSV로 내려받았습니다');
+  }
+
+  function downloadExcludedJson(){
+    var ex = state.excluded || [];
+    if(!ex.length) return;
+    var c = excludedCounts();
+    var origCols = state.dataHeaders || [];
+    var payload = {
+      tool: '시트 합치기',
+      logVersion: 6,
+      exportedAt: new Date().toISOString(),
+      mergedRows: state.rows.length,
+      excludedCount: ex.length,
+      reasonCounts: { '동일 중복': c.auto, '첫 행만 남기기': c.first },
+      keyColumns: (state.dedupeCols.length ? state.dedupeCols.slice() : origCols.slice()),
+      columns: origCols.slice(),
+      excluded: ex.map(function(e){
+        return {
+          reason: e.reason,
+          key: e.key,
+          file: e.file,
+          sheet: e.sheet,
+          rowNumber: e.row,
+          mergeSeq: e.seq,
+          keptRow: e.kept ? { file: e.kept.file, sheet: e.kept.sheet, rowNumber: e.kept.row, mergeSeq: e.kept.seq } : null,
+          row: e.data
+        };
+      })
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+    saveBlob(blob, '제외된행로그_' + new Date().toISOString().slice(0, 10) + '.json');
+    closeLogMenu();
+    showToast('제외된 행 ' + ex.length.toLocaleString() + '행 로그를 JSON으로 내려받았습니다');
   }
 
   $('grid').addEventListener('click', function(e){
@@ -1440,6 +1614,19 @@
   });
   $('undoBtn').addEventListener('click', undoLast);
   $('undoDismiss').addEventListener('click', function(){ $('undoBar').classList.add('hidden'); });
+  $('logBtn').addEventListener('click', function(e){
+    e.stopPropagation();
+    if($('logMenu').classList.contains('hidden')) openLogMenu(); else closeLogMenu();
+  });
+  $('logCsvBtn').addEventListener('click', downloadExcludedCsv);
+  $('logJsonBtn').addEventListener('click', downloadExcludedJson);
+  document.addEventListener('click', function(e){
+    if($('logMenu').classList.contains('hidden')) return;
+    if(e.target.closest('#logMenu') || e.target.closest('#logBtn')) return;
+    closeLogMenu();
+  });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeLogMenu(); });
+  window.addEventListener('resize', closeLogMenu);
   document.addEventListener('keydown', function(e){
     var k = (e.key || '').toLowerCase();
     if((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && k === 'z'){
@@ -1479,6 +1666,7 @@
   $('sideInfoBtn').addEventListener('click', function(){ $('modalBg').classList.remove('hidden'); });
   $('closeModalBtn').addEventListener('click', function(){ $('modalBg').classList.add('hidden'); });
   $('modalBg').addEventListener('click', function(e){ if(e.target === $('modalBg')) $('modalBg').classList.add('hidden'); });
+  renderLogExport();
 })();
 </script>
 </body>
